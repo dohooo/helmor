@@ -50,6 +50,7 @@ import {
 /** Host platform flag: Windows needs `.exe` suffixes, zip extraction via
  *  `tar -xf`, no codesign, and different release/package naming. */
 const IS_WINDOWS = process.platform === "win32";
+const IS_MACOS = process.platform === "darwin";
 /** Executable suffix for staged binaries on the target. */
 const EXE = IS_WINDOWS ? ".exe" : "";
 /**
@@ -1084,16 +1085,16 @@ console.log(
 	`[stage-vendor] host=${process.platform}/${process.arch} target=${target.os}/${target.arch} (${target.codexTriple})`,
 );
 
-/// Run an optional stager: on Windows a failure (e.g. an upstream artifact that
-/// isn't published for win-x64) is downgraded to a warning so it doesn't abort
-/// the whole prepare; on macOS staging stays strict.
+/// Run an optional stager: off macOS a failure (e.g. an upstream artifact that
+/// isn't published for win-x64 or linux-x64) is downgraded to a warning so it
+/// doesn't abort the whole prepare; on macOS staging stays strict.
 function stageOptional(label: string, fn: () => void): void {
 	try {
 		fn();
 	} catch (e) {
-		if (IS_WINDOWS) {
+		if (!IS_MACOS) {
 			console.warn(
-				`[stage-vendor] ${label} not staged on Windows (${(e as Error).message}) — feature falls back to a PATH-installed binary if present`,
+				`[stage-vendor] ${label} not staged on ${process.platform} (${(e as Error).message}) — feature falls back to a PATH-installed binary if present`,
 			);
 		} else {
 			throw e;
