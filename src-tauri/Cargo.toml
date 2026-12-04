@@ -4,6 +4,7 @@ version = "0.46.0"
 description = "The local-first IDE for coding agent orchestration."
 authors = ["Caspian Zhao", "Nathan Lian"]
 edition = "2021"
+license = "Apache-2.0"
 default-run = "helmor"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

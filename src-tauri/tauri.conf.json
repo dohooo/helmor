@@ -66,6 +66,9 @@
 			"icons/icon.ico",
 			"icons/icon.icns"
 		],
+		"license": "Apache-2.0",
+		"licenseFile": "../LICENSE",
+		"copyright": "Copyright (C) 2026 Vexhive",
 		"macOS": {
 			"entitlements": "Entitlements.plist"
 		},
