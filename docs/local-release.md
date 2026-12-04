@@ -56,3 +56,33 @@ on every PR but does not build the NSIS installer. There is no PR-time CI
 validation of the NSIS build process.
 
 macOS publishes the signed updater manifest (`latest.json`) via `publish.yml`.
+
+## 6. Linux (AppImage, deb, rpm)
+
+The Linux x64 bundles are built at release time by the **publish** workflow
+(`publish.yml` → `build-and-publish-linux` job on `ubuntu-24.04`), which runs
+`tauri build --bundles appimage,deb,rpm` and produces:
+
+- `src-tauri/target/release/bundle/appimage/*.AppImage`
+- `src-tauri/target/release/bundle/deb/*.deb`
+- `src-tauri/target/release/bundle/rpm/*.rpm`
+- `SHA256SUMS-linux-x86_64.txt` uploaded next to them
+
+The job runs only after the macOS matrix publishes the release, so
+`gh release upload` always finds it. The environment this notarized macOS flow
+cannot check — WebKit 4.1 headers, the Fedora package names, and the
+`libcrypt.so.1` gap that only Electron's `fpm` hits (Tauri's `.deb` builds
+without it) — is in
+[linux-build-dependencies.md](./linux-build-dependencies.md).
+
+The AppImage step is the one that fails locally on Fedora 44, not the `.deb` or
+the `.rpm`: linuxdeploy bundles its own `strip`, which is too old for the
+`.relr.dyn` sections in F44's system libraries (`Strip call failed … unknown
+type [0x13] section '.relr.dyn'`). Rerun that bundle with the strip step
+disabled:
+
+```sh
+STRIP=true APPIMAGE_EXTRACT_AND_RUN=1 bun run tauri build --bundles appimage
+```
+
+The `ubuntu-24.04` CI job does not hit it.

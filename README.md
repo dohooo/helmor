@@ -62,7 +62,7 @@ flowchart LR
 
 [**Download Helmor →**](https://github.com/dohooo/helmor/releases)
 
-macOS (Apple Silicon & Intel) · Windows (x64)
+macOS (Apple Silicon & Intel) · Windows (x64) · Linux (x64)
 
 [**Read the docs →**](https://docs.helmor.ai)
 
@@ -117,4 +117,6 @@ That's the guide.
 
 ## License
 
-[Apache 2.0](./LICENSE)
+[Apache 2.0](./LICENSE). The [NOTICE](./NOTICE) keeps the original copyright
+(Caspian Zhao and Nathan Lian) and records what Vexhive changed (Copyright (C)
+2026 Vexhive); a redistribution or derivative work has to carry both files.

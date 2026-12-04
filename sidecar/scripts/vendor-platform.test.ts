@@ -6,6 +6,7 @@ import {
 	ghArchivePlan,
 	glabArchivePlan,
 	llamaArchivePlan,
+	nodeArchivePlan,
 	opencodeArchivePlan,
 	resolveVendorTarget,
 	targetInfoForArch,
@@ -60,9 +61,13 @@ describe("vendor platform boundary", () => {
 		).toEqual(targetInfoForArch("arm64"));
 	});
 
-	test("keeps non-macOS and unsupported targets out of vendor staging", () => {
+	test("keeps unsupported platforms out of vendor staging", () => {
 		expect(() =>
-			resolveVendorTarget({ hostPlatform: "linux", hostArch: "x64", env: {} }),
+			resolveVendorTarget({
+				hostPlatform: "freebsd",
+				hostArch: "x64",
+				env: {},
+			}),
 		).toThrow("Helmor only builds on macOS");
 		expect(() =>
 			resolveVendorTarget({
@@ -71,6 +76,49 @@ describe("vendor platform boundary", () => {
 				env: { TAURI_TARGET_TRIPLE: "x86_64-pc-windows-msvc" },
 			}),
 		).toThrow("unsupported TAURI_TARGET_TRIPLE for macOS");
+	});
+
+	test("resolves Linux x64 to the linux vendor target", () => {
+		const target = resolveVendorTarget({
+			hostPlatform: "linux",
+			hostArch: "x64",
+			env: {},
+		});
+		expect(target.os).toBe("linux");
+		expect(target.arch).toBe("x64");
+		expect(target.claudeCodePkg).toBe("@anthropic-ai/claude-code-linux-x64");
+		expect(target.codexPkg).toBe("@openai/codex-linux-x64");
+		expect(target.opencodePkg).toBe("opencode-linux-x64");
+		expect(ghArchivePlan(target)).toEqual({
+			slug: "gh_2.95.0_linux_amd64",
+			archiveName: "gh_2.95.0_linux_amd64.tar.gz",
+			url: "https://github.com/cli/cli/releases/download/v2.95.0/gh_2.95.0_linux_amd64.tar.gz",
+			sha256:
+				"25d1e4729e8808c9ed3d613e96ebd3f3e44446f2d368c89d878a71a36ddb3d8c",
+		});
+		expect(glabArchivePlan(target)).toEqual({
+			slug: "glab_1.103.0_linux_amd64",
+			archiveName: "glab_1.103.0_linux_amd64.tar.gz",
+			url: "https://gitlab.com/gitlab-org/cli/-/releases/v1.103.0/downloads/glab_1.103.0_linux_amd64.tar.gz",
+			sha256:
+				"6264d0de9e3b8f8bcafd368dfeaa19948ae680372a206b0b21038b1daabfaf58",
+		});
+		expect(cloudflaredArchivePlan(target)).toEqual({
+			slug: "cloudflared-linux-amd64",
+			archiveName: "cloudflared-linux-amd64",
+			url: "https://github.com/cloudflare/cloudflared/releases/download/2026.6.1/cloudflared-linux-amd64",
+			sha256: "",
+		});
+		expect(nodeArchivePlan(target).archiveName).toBe(
+			"node-v24.17.0-linux-x64.tar.gz",
+		);
+		expect(() =>
+			resolveVendorTarget({
+				hostPlatform: "linux",
+				hostArch: "arm64",
+				env: {},
+			}),
+		).toThrow("unsupported Linux host arch");
 	});
 
 	test("resolves Windows x64 to the win32 vendor target", () => {

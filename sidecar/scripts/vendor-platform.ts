@@ -4,8 +4,8 @@ export type DarwinArch = "arm64" | "x64";
 export type ReleaseArch = "arm64" | "amd64";
 
 export interface TargetInfo {
-	/** Target OS — Windows changes archive formats, `.exe` suffixes, and naming. */
-	os: "darwin" | "windows";
+	/** Target OS — Windows/Linux change archive formats, `.exe` suffixes, naming. */
+	os: "darwin" | "windows" | "linux";
 	arch: DarwinArch;
 	/** `@anthropic-ai/claude-code-darwin-<arch>` is the platform sub-package. */
 	claudeCodePkg: string;
@@ -42,10 +42,20 @@ export const GH_SHA256 = {
 	amd64: "985707e9ac60c95ed51cddd808c338b481abe69fffa77e9d6547c3750045f77e",
 } as const;
 
+// Linux assets share the macOS amd64 release naming but not its bytes: these
+// come from `gh_<ver>_checksums.txt` in the same release.
+export const GH_LINUX_SHA256 = {
+	amd64: "25d1e4729e8808c9ed3d613e96ebd3f3e44446f2d368c89d878a71a36ddb3d8c",
+} as const;
+
 export const GLAB_VERSION = "1.103.0";
 export const GLAB_SHA256 = {
 	arm64: "fea5a07e6b41dfd04585c1ba08deaf95cd7e9b320a86d056f65415e254732fe3",
 	amd64: "c32fb1df724bc3cee2da828b24e19a3f518f4b4d382410984eb4a415498284da",
+} as const;
+
+export const GLAB_LINUX_SHA256 = {
+	amd64: "6264d0de9e3b8f8bcafd368dfeaa19948ae680372a206b0b21038b1daabfaf58",
 } as const;
 
 export const CLOUDFLARED_VERSION = "2026.6.1";
@@ -180,6 +190,29 @@ export const CLAUDE_CODE_SHA256: Readonly<
 	},
 };
 
+// Linux tarballs carry their own bytes, so their SHAs cannot reuse the macOS
+// table. Keyed `version → arch`; add a version here when the dependency bumps.
+export const CLAUDE_CODE_LINUX_SHA256: Readonly<
+	Record<string, { x64: string }>
+> = {
+	"2.1.219": {
+		x64: "4faa88f49c8d4de1a6089c6208f8f9c5b0392597cabed0a553d608aae0097aa7",
+	},
+};
+
+export const CODEX_LINUX_SHA256: Readonly<Record<string, { x64: string }>> = {
+	"0.145.0": {
+		x64: "11239480f8e3efd1430f23bbe91c1a397856b8bbe6185ccbaee2382d25e03df2",
+	},
+};
+
+export const OPENCODE_LINUX_SHA256: Readonly<Record<string, { x64: string }>> =
+	{
+		"1.18.4": {
+			x64: "3101f70e9bd115354c183f11821a5936afd92be0873c2cbb85dd37bcd52a6fd3",
+		},
+	};
+
 export const OPENCODE_SHA256: Readonly<
 	Record<string, { arm64: string; x64: string }>
 > = {
@@ -305,6 +338,7 @@ export const NODE_VERSION = "24.17.0";
 export const NODE_SHA256: Readonly<{
 	darwin: Record<DarwinArch, string>;
 	windows: Record<DarwinArch, string>;
+	linux: Record<"x64", string>;
 }> = {
 	darwin: {
 		arm64: "4fc3266a3702eebc39cc37661cf4eeceeade307e242ab64e4d7ce7949197e11f",
@@ -314,17 +348,28 @@ export const NODE_SHA256: Readonly<{
 		arm64: "4957712f67fce55779cc794d9b4df9e0e802a18c841ad5a4e42f17be490e634d",
 		x64: "f2aa33b35b75aca5f3f7b85675a6f6423201053e9381911e64961f3bda2528ab",
 	},
+	linux: {
+		x64: "e0472427aa791ad80bdc426ff7cc73cdd28ed0f616d1ff9689a23a7f47f1265f",
+	},
 } as const;
 
 export function nodeArchivePlan(target: TargetInfo): ArchivePlan {
-	const platform = target.os === "windows" ? "win" : "darwin";
+	const platform =
+		target.os === "windows"
+			? "win"
+			: target.os === "linux"
+				? "linux"
+				: "darwin";
 	const ext = target.os === "windows" ? "zip" : "tar.gz";
 	const slug = `node-v${NODE_VERSION}-${platform}-${target.arch}`;
 	return {
 		slug,
 		archiveName: `${slug}.${ext}`,
 		url: `https://nodejs.org/dist/v${NODE_VERSION}/${slug}.${ext}`,
-		sha256: NODE_SHA256[target.os][target.arch],
+		sha256:
+			target.os === "linux"
+				? NODE_SHA256.linux[target.arch as "x64"]
+				: NODE_SHA256[target.os][target.arch],
 	};
 }
 
@@ -382,6 +427,25 @@ export function targetInfoForArch(arch: DarwinArch): TargetInfo {
 	return TARGETS[arch];
 }
 
+/** Linux x64 target. Only x64 for now: the npm platform sub-packages use
+ *  `linux-x64` and the release assets use `amd64`. */
+const LINUX_X64_TARGET: TargetInfo = {
+	os: "linux",
+	arch: "x64",
+	claudeCodePkg: "@anthropic-ai/claude-code-linux-x64",
+	claudeCodeNpmSuffix: "linux-x64",
+	codexPkg: "@openai/codex-linux-x64",
+	// The npm package ships a musl-linked tree even on glibc distros: its
+	// `vendor/` dir is `x86_64-unknown-linux-musl`.
+	codexTriple: "x86_64-unknown-linux-musl",
+	codexNpmSuffix: "linux-x64",
+	opencodePkg: "opencode-linux-x64",
+	opencodeNpmSuffix: "linux-x64",
+	ghArch: "amd64",
+	glabArch: "amd64",
+	cloudflaredArch: "amd64",
+};
+
 export function resolveVendorTarget(options?: {
 	hostPlatform?: NodeJS.Platform;
 	hostArch?: string;
@@ -402,9 +466,21 @@ export function resolveVendorTarget(options?: {
 		return WINDOWS_X64_TARGET;
 	}
 
+	// Linux: the npm platform sub-packages and the release assets exist for
+	// x64, so stage those and let Tauri bundle AppImage + deb + rpm.
+	if (hostPlatform === "linux") {
+		const hostArch = options?.hostArch ?? process.arch;
+		if (hostArch !== "x64") {
+			throw new Error(
+				`[stage-vendor] unsupported Linux host arch: ${hostArch} (only x64)`,
+			);
+		}
+		return LINUX_X64_TARGET;
+	}
+
 	if (hostPlatform !== "darwin") {
 		throw new Error(
-			`[stage-vendor] Helmor only builds on macOS and Windows; host platform is ${hostPlatform}`,
+			`[stage-vendor] Helmor only builds on macOS, Windows and Linux; host platform is ${hostPlatform}`,
 		);
 	}
 
@@ -437,6 +513,16 @@ export function ghArchivePlan(target: TargetInfo): ArchivePlan {
 			sha256: "",
 		};
 	}
+	// Linux ships a `.tar.gz` and publishes `gh_<ver>_checksums.txt`.
+	if (target.os === "linux") {
+		const slug = `gh_${GH_VERSION}_linux_${arch}`;
+		return {
+			slug,
+			archiveName: `${slug}.tar.gz`,
+			url: `https://github.com/cli/cli/releases/download/v${GH_VERSION}/${slug}.tar.gz`,
+			sha256: arch === "amd64" ? GH_LINUX_SHA256.amd64 : "",
+		};
+	}
 	const slug = `gh_${GH_VERSION}_macOS_${arch}`;
 	return {
 		slug,
@@ -456,6 +542,16 @@ export function glabArchivePlan(target: TargetInfo): ArchivePlan {
 			archiveName: `${slug}.zip`,
 			url: `https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${slug}.zip`,
 			sha256: "",
+		};
+	}
+	// Linux ships a `.tar.gz`; its hash comes from the release's checksums.txt.
+	if (target.os === "linux") {
+		const slug = `glab_${GLAB_VERSION}_linux_${arch}`;
+		return {
+			slug,
+			archiveName: `${slug}.tar.gz`,
+			url: `https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${slug}.tar.gz`,
+			sha256: arch === "amd64" ? GLAB_LINUX_SHA256.amd64 : "",
 		};
 	}
 	const slug = `glab_${GLAB_VERSION}_darwin_${arch}`;
@@ -481,6 +577,17 @@ export function cloudflaredArchivePlan(target: TargetInfo): ArchivePlan {
 			sha256: "",
 		};
 	}
+	// Linux publishes a bare binary (no archive), like Windows; there is no
+	// per-asset `.sha256` to pin, so verify softly.
+	if (target.os === "linux") {
+		const slug = `cloudflared-linux-${arch}`;
+		return {
+			slug,
+			archiveName: slug,
+			url: `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${slug}`,
+			sha256: "",
+		};
+	}
 	const slug = `cloudflared-darwin-${arch}`;
 	return {
 		slug,
@@ -494,10 +601,13 @@ export function claudeCodeArchivePlan(
 	target: TargetInfo,
 	version: string,
 ): ArchivePlan {
-	const shaTable = CLAUDE_CODE_SHA256[version];
+	const shaTable =
+		target.os === "linux"
+			? CLAUDE_CODE_LINUX_SHA256[version]
+			: CLAUDE_CODE_SHA256[version];
 	if (!shaTable) {
 		throw new Error(
-			`[stage-vendor] no pinned SHA256 for claude-code ${version} — add it to CLAUDE_CODE_SHA256 in vendor-platform.ts`,
+			`[stage-vendor] no pinned SHA256 for claude-code ${version} on ${target.os} — add it to the matching SHA table in vendor-platform.ts`,
 		);
 	}
 	const slug = `claude-code-${target.claudeCodeNpmSuffix}-${version}`;
@@ -505,7 +615,10 @@ export function claudeCodeArchivePlan(
 		slug,
 		archiveName: `${slug}.tgz`,
 		url: `https://registry.npmjs.org/${target.claudeCodePkg}/-/claude-code-${target.claudeCodeNpmSuffix}-${version}.tgz`,
-		sha256: shaTable[target.arch],
+		sha256:
+			target.os === "linux"
+				? (shaTable as { x64: string }).x64
+				: shaTable[target.arch],
 	};
 }
 
@@ -513,10 +626,11 @@ export function codexArchivePlan(
 	target: TargetInfo,
 	version: string,
 ): ArchivePlan {
-	const shaTable = CODEX_SHA256[version];
+	const shaTable =
+		target.os === "linux" ? CODEX_LINUX_SHA256[version] : CODEX_SHA256[version];
 	if (!shaTable) {
 		throw new Error(
-			`[stage-vendor] no pinned SHA256 for codex ${version} — add it to CODEX_SHA256 in vendor-platform.ts`,
+			`[stage-vendor] no pinned SHA256 for codex ${version} on ${target.os} — add it to the matching SHA table in vendor-platform.ts`,
 		);
 	}
 	const slug = `codex-${version}-${target.codexNpmSuffix}`;
@@ -524,7 +638,10 @@ export function codexArchivePlan(
 		slug,
 		archiveName: `${slug}.tgz`,
 		url: `https://registry.npmjs.org/@openai/codex/-/${slug}.tgz`,
-		sha256: shaTable[target.arch],
+		sha256:
+			target.os === "linux"
+				? (shaTable as { x64: string }).x64
+				: shaTable[target.arch],
 	};
 }
 
@@ -532,10 +649,13 @@ export function opencodeArchivePlan(
 	target: TargetInfo,
 	version: string,
 ): ArchivePlan {
-	const shaTable = OPENCODE_SHA256[version];
+	const shaTable =
+		target.os === "linux"
+			? OPENCODE_LINUX_SHA256[version]
+			: OPENCODE_SHA256[version];
 	if (!shaTable) {
 		throw new Error(
-			`[stage-vendor] no pinned SHA256 for opencode ${version} — add it to OPENCODE_SHA256 in vendor-platform.ts`,
+			`[stage-vendor] no pinned SHA256 for opencode ${version} on ${target.os} — add it to the matching SHA table in vendor-platform.ts`,
 		);
 	}
 	const slug = `${target.opencodePkg}-${version}`;
@@ -543,13 +663,21 @@ export function opencodeArchivePlan(
 		slug,
 		archiveName: `${slug}.tgz`,
 		url: `https://registry.npmjs.org/${target.opencodePkg}/-/opencode-${target.opencodeNpmSuffix}-${version}.tgz`,
-		sha256: shaTable[target.arch],
+		sha256:
+			target.os === "linux"
+				? (shaTable as { x64: string }).x64
+				: shaTable[target.arch],
 	};
 }
 
 /** Platform slug in Kimi's release asset names: `darwin-arm64`, `win32-x64`, … */
 export function kimiPlatformSlug(target: TargetInfo): string {
-	const os = target.os === "windows" ? "win32" : "darwin";
+	const os =
+		target.os === "windows"
+			? "win32"
+			: target.os === "linux"
+				? "linux"
+				: "darwin";
 	return `${os}-${target.arch}`;
 }
 
