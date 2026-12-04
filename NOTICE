@@ -47,3 +47,27 @@ license text:
 
 Inclusion of these components does not imply endorsement by their respective
 owners.
+
+================================================================================
+Changes by Vexhive
+================================================================================
+
+Copyright (C) 2026 Vexhive
+
+This repository is a fork of Helmor (https://github.com/dohooo/helmor) by
+Caspian Zhao and Nathan Lian, licensed under the Apache License, Version 2.0. The
+copyright and attribution statements above are retained per Section 4(d).
+
+Changes made by Vexhive (the git history has the full diff):
+
+- Linux x64 target for the vendored companion CLIs (gh, glab, node, claude-code,
+  codex, opencode): Linux release assets, pinned SHA256, and `stageOptional`
+  downgraded to a warning off macOS.
+- `build-and-publish-linux` job in `.github/workflows/publish.yml` on
+  ubuntu-24.04, uploading the AppImage, deb and rpm plus
+  `SHA256SUMS-linux-x86_64.txt`.
+- `docs/linux-build-dependencies.md`, the AppImage strip note in
+  `docs/local-release.md`, and the `Linux (x64)` line in the README.
+- Apache-2.0 metadata in `src-tauri/tauri.conf.json`, `package.json` and
+  `src-tauri/Cargo.toml`.
+
